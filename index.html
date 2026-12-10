@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photonic crystal waveguide, step by step</title>
+<meta name="claude:search" content="An interactive, step-by-step explainer of a student project on 2D photonic crystal waveguides. A live wave simulation shows light spreading in plain silicon, being blocked by a crystal of air holes, guided along a missing row, funneled in by a taper and bent through 30 to 90 degree corners. It ends with the project's measured efficiencies and conclusions, like an interactive lab handout.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a patient lab handout — clear, labelled, calm, one idea per step.
+   IDEA: an optics bench: a dark simulation stage with a laser source, detectors and a chip under it.
+   PICTURE: the live wave simulation, big, with labels drawn right on it.
+   COLOUR and TYPE: white paper, graphite ink, laser orange #ff5a1f for light, silicon slate-blue for structure; Plex Sans Condensed titles + Plex Sans.
+   LAYOUT: step rail on top; stage left, explanation right; stacks on phones as title, stage, controls, text. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1115);--ink:light-dark(#16181d,#e8eaee);--mute:light-dark(#5b6170,#9aa1ad);--line:light-dark(#e3e6eb,#262a32);--card:light-dark(#f4f6f8,#171a20);--laser:#ff5a1f;--si:light-dark(#3f5f86,#8fb0d6);--good:light-dark(#1f7a4d,#5fd39a);--bad:light-dark(#b3261e,#ff8a80);--ox:light-dark(#cfe3f3,#22384d);--subs:light-dark(#8e98a6,#3b434f)}
+.scroll{overflow-x:auto}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;line-height:1.08;text-wrap:balance;margin:0}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--laser);outline-offset:2px}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{border-bottom:1px solid var(--line);padding-bottom:14px}
+.top h1{font-size:clamp(28px,4vw,44px)}
+.top p{margin:8px 0 0;color:var(--mute);max-width:70ch}
+.rail{display:flex;gap:6px;overflow-x:auto;margin-top:16px;padding-bottom:4px;scroll-snap-type:x proximity}
+.rail button{flex:none;display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px 6px 6px;border:1px solid var(--line);background:var(--bg);border-radius:999px;cursor:pointer;font-size:14px;scroll-snap-align:start}
+.rail button b{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--card);font-size:13px}
+.rail button[aria-current=step]{border-color:var(--laser)}
+.rail button[aria-current=step] b{background:var(--laser);color:#fff}
+.rail button.done b{background:var(--si);color:var(--bg)}
+</style>
+<header class="band top"><div class="wrap">
+  <h1>How light travels through a photonic crystal waveguide</h1>
+  <p>A step-by-step guide to the EEE-4200 project on 2D photonic crystal waveguides. The picture on each step is a live simulation: real light waves solved in your browser.</p>
+  <nav class="rail" id="rail" aria-label="Steps"></nav>
+</div></header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:clamp(18px,3vw,36px);align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.stage{background:#0b0d12;border-radius:14px;overflow:hidden;position:relative}
+.stage canvas{display:block;width:100%;height:auto}
+.stage .static{background:var(--card);padding:16px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:15px}
+.btn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.primary{background:var(--laser);border-color:var(--laser);color:#fff;font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{min-height:44px;padding:0 14px;border:0;background:var(--card);cursor:pointer;font-size:14px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--ink);color:var(--bg)}
+.legend{font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+</style>
+<main class="band" style="padding-top:20px"><div class="wrap main">
+  <section aria-label="Simulation">
+    <div class="stage" id="stage"><canvas id="cv" aria-label="Live light simulation"></canvas><div class="static" id="static" hidden></div></div>
+    <div class="ctrl" id="simctrl">
+      <button class="btn primary" id="play">Pause</button>
+      <button class="btn" id="restart">Restart</button>
+      <div class="seg" role="group" aria-label="View"><button id="vWave" class="on">Waves</button><button id="vGlow">Brightness</button></div>
+      <div class="seg" role="group" aria-label="Speed"><button id="sp1" class="on">1×</button><button id="sp2">2×</button></div>
+    </div>
+    <div class="legend" id="legend">
+      <span><i style="background:#ff7a3a"></i>Wave crest (+)</span>
+      <span><i style="background:#3aa0ff"></i>Wave trough (−)</span>
+      <span><i style="background:#2a3344"></i>Silicon</span>
+      <span><i style="background:#07090d;border:1px solid #555"></i>Air (holes)</span>
+    </div>
+  </section>
+
+<style>
+.panel .kick{font-size:13px;color:var(--mute);font-weight:600}
+.panel h2{font-size:clamp(26px,3vw,34px);margin:4px 0 12px}
+.panel p{margin:0 0 12px}
+.panel h3{font-size:17px;margin:18px 0 6px}
+.panel ul{margin:0 0 12px;padding-left:20px}
+.panel li{margin:4px 0}
+.idea{border-left:4px solid var(--laser);background:var(--card);padding:10px 14px;border-radius:0 10px 10px 0;margin:14px 0}
+.card{background:var(--card);border-radius:12px;padding:14px;margin:14px 0}
+.meter{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.2em;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.meter .bar{height:12px;background:var(--line);border-radius:6px;overflow:hidden}
+.meter .bar span{display:block;height:100%;width:0;background:var(--laser);transition:width .3s}
+.meter .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.big{font:700 clamp(34px,5vw,48px)/1 "IBM Plex Sans Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.sub{font-size:13px;color:var(--mute)}
+.formula{font-size:17px;margin:6px 0}
+.nav{display:flex;justify-content:space-between;gap:8px;margin-top:18px}
+input[type=range]{width:100%;accent-color:var(--laser);height:32px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+</style>
+  <section class="panel" aria-live="polite">
+    <div class="kick" id="kick"></div>
+    <h2 id="title"></h2>
+    <div id="body"></div>
+    <div id="extra"></div>
+    <div class="nav"><button class="btn" id="prev">← Back</button><button class="btn primary" id="next">Next step →</button></div>
+  </section>
+</div></main>
+
+<style>
+.foot{border-top:1px solid var(--line);color:var(--mute);font-size:13px}
+.foot p{margin:0 0 6px;max-width:90ch}
+</style>
+<footer class="band foot"><div class="wrap">
+  <p>About the simulation: it is a simplified 2D model (top-down slice) using the finite-difference time-domain method, the same method as Ansys Lumerical FDTD used in the project, but much coarser. Silicon is taken as ε = 11.56 with air holes of radius r = 0.43a, matching the project's ratio (263 nm / 612 nm). Its percentages show the trends; the project's own Lumerical results are quoted separately on each step.</p>
+  <p>Frequencies are shown as a/λ (lattice spacing ÷ wavelength). Because the real chip is a thin 245 nm slab, light sees a lower effective index, so in the real device the same physics happens near 1450–1500 nm, which is where the project worked.</p>
+</div></footer>
+
+<script>
+{
+/* ---------- FDTD engine (TE: Hz, Ex, Ey) ---------- */
+const EPS=11.56, R=0.43, A=12;
+function distPath(x,y,P){let b=1e9;for(let k=0;k<P.length-1;k++){const[ax,ay]=P[k],[bx,by]=P[k+1],vx=bx-ax,vy=by-ay,L=vx*vx+vy*vy;let t=((x-ax)*vx+(y-ay)*vy)/L;t=Math.max(0,Math.min(1,t));const d=Math.hypot(x-ax-t*vx,y-ay-t*vy);if(d<b)b=d}return b}
+function buildGeom(c){
+  const W=Math.round(c.Wa*A),H=Math.round(c.Ha*A),holes=[];
+  const dy=c.lattice==='tri'?Math.sqrt(3)/2:1,y0=c.yOrigin??c.Ha/2;
+  if(c.crystal){
+    for(let j=Math.floor(-y0/dy)-1;j<=Math.ceil((c.Ha-y0)/dy)+1;j++){
+      const yy=y0+j*dy,off=c.lattice==='tri'&&(j&1)?0.5:0;
+      for(let i=-1;i<=c.Wa+1;i++){const xx=i+off;
+        if(!c.crystal(xx,yy))continue;
+        if(c.path&&distPath(xx,yy,c.path)<0.45)continue;
+        holes.push([xx,yy]);}
+    }
+  }
+  const bucket=new Map();
+  for(const h of holes){const k=Math.floor(h[0])+','+Math.floor(h[1]);if(!bucket.has(k))bucket.set(k,[]);bucket.get(k).push(h)}
+  const eps=new Float32Array(W*H),S=4,r2=R*R,slab=c.slab||(()=>true);
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+    const fx=Math.floor((i+.5)/A),fy=Math.floor((j+.5)/A),cand=[];
+    for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=bucket.get((fx+a)+','+(fy+b));if(l)cand.push(...l)}
+    let s=0;
+    for(let sj=0;sj<S;sj++)for(let si=0;si<S;si++){
+      const x=(i+(si+.5)/S)/A,y=(j+(sj+.5)/S)/A;let e=slab(x,y)?EPS:1;
+      if(e>1)for(const h of cand){const dx=x-h[0],dy2=y-h[1];if(dx*dx+dy2*dy2<r2){e=1;break}}
+      s+=e}
+    eps[j*W+i]=s/(S*S);
+  }
+  return{W,H,eps,holes};
+}
+function makeSim(g,omega,src){
+  const{W,H}=g,N=W*H,dt=.5,PML=24;
+  const Hz=new Float32Array(N),Ex=new Float32Array(N),Ey=new Float32Array(N),ce=new Float32Array(N),damp=new Float32Array(N),glow=new Float32Array(N);
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++){const k=j*W+i;ce[k]=dt/g.eps[k];
+    const d=Math.max(0,PML-i,PML-j,i-(W-1-PML),j-(H-1-PML))/PML;damp[k]=Math.exp(-0.35*d*d*d)}
+  const s={W,H,Hz,glow,t:0,n:0};
+  s.step=()=>{
+    for(let j=0;j<H-1;j++){const row=j*W;for(let i=0;i<W-1;i++){const k=row+i;Hz[k]=(Hz[k]-dt*((Ey[k+1]-Ey[k])-(Ex[k+W]-Ex[k])))*damp[k]}}
+    const v=Math.min(1,s.t/120)*Math.sin(omega*s.t);
+    for(const p of src)Hz[p[1]*W+p[0]]+=v*p[2];
+    for(let j=1;j<H;j++){const row=j*W;for(let i=1;i<W;i++){const k=row+i;Ex[k]=(Ex[k]+ce[k]*(Hz[k]-Hz[k-W]))*damp[k];Ey[k]=(Ey[k]-ce[k]*(Hz[k]-Hz[k-1]))*damp[k]}}
+    s.t+=dt;s.n++;
+  };
+  s.flux=m=>{let f=0;for(const[i,j]of m.cells){const k=j*W+i;f+=(.5*(Ey[k]+Ey[k+1])*Hz[k])*m.nx+(-.5*(Ex[k]+Ex[k+W])*Hz[k])*m.ny}return f};
+  return s;
+}
+function seg(cx,cy,nx,ny,h){const cells=[];for(let t=-h;t<=h;t++)cells.push([Math.round(cx*A-ny*t),Math.round(cy*A+nx*t)]);return{cells,nx,ny,cx,cy,h}}
+const lineSrc=(x,y,half)=>{const o=[];for(let j=-half;j<=half;j++)o.push([Math.round(x*A),Math.round(y*A)+j,Math.cos(j/half*Math.PI/2)]);return o};
+const pointSrc=(x,y)=>[[Math.round(x*A),Math.round(y*A),3]];
+
+/* ---------- project data ---------- */
+const PROJ=[
+ {b:'0° straight',lat:'Triangular',wl:1448.4,pin:0.0485,pout:0.0377,T:77.66},
+ {b:'0° straight',lat:'Square',wl:1488.8,pin:0.00439,pout:0.00332,T:75.62},
+ {b:'30° bend',lat:'Square',wl:1450.5,pin:0.01545,pout:0.010299,T:66.66},
+ {b:'45° bend',lat:'Square',wl:1488.89,pin:0.00846,pout:0.00579,T:68.44},
+ {b:'60° bend',lat:'Triangular',wl:1505,pin:0.044,pout:0.009344,T:21.24},
+ {b:'90° sharp bend',lat:'Triangular',wl:1448.4,pin:0.0408,pout:0.016077,T:39.4},
+ {b:'90° as two 45° bends',lat:'Square',wl:1489.49,pin:0.00486,pout:0.00294,T:60.49}];
+const GAP={tri:[0.958,0.911,0.788,0.736,0.698,0.612,0.483,0.512,0.686,0.854,0.627,0.307,0.115,0.015,0.001,0.001,0,0,0,0,0,0,0,0,0,0,0,0,0,0.001,0.013,0.071,0.128,0.142,0.204,0.244],sq:[0.919,0.588,0.457,0.702,0.407,0.066,0.015,0.009,0.005,0.004,0.004,0.004,0.003,0.002,0.001,0.005,0.003,0.106,0.341,0.467,0.443,0.427,0.453,0.39,0.174,0.025,0.001,0.001,0,0,0,0.002,0.004,0.007,0.014,0.024]};
+const FREQ={tri:0.29,sq:0.28};
+
+function bendCase(kind){
+  const y=5,xb=9;
+  if(kind==='two45'){const p2=[xb+3,y+3];return{lat:'sq',path:[[-3,y],[xb,y],p2,[p2[0],30]],mon:[p2[0],p2[1]+5],dir:[0,1],corner:[xb,y],corner2:p2,proj:60.49}}
+  const th=kind*Math.PI/180,d=[Math.cos(th),Math.sin(th)];
+  const lat=(kind===60||kind===90)?'tri':'sq';
+  return{lat,path:[[-3,y],[xb,y],[xb+d[0]*30,y+d[1]*30]],mon:[xb+d[0]*6.5,y+d[1]*6.5],dir:d,corner:[xb,y],proj:{30:66.66,45:68.44,60:21.24,90:39.4}[kind]};
+}
+
+/* ---------- steps ---------- */
+const st={step:0,lat:'tri',f:0.36,bend:30,view:'wave',speed:12,playing:true};
+const STEPS=[
+{name:'The chip',title:'Step 1. What the chip looks like',static:'chip',
+ body:`<p>The project designs a tiny light "wire" for optical chips. Instead of electrons in copper, it carries <b>light</b>.</p>
+ <h3>Three layers, bottom to top</h3><ul><li><b>Silicon substrate</b>: the base wafer.</li><li><b>Oxide (SiO₂), 1224 nm</b>: an insulating layer, so light doesn't leak into the base.</li><li><b>Polysilicon, 245 nm</b>: the thin top layer where light travels. It is drilled with a pattern of air holes.</li></ul>
+ <h3>The hole pattern</h3><ul><li><b>a = 612 nm</b>: distance between hole centres (lattice constant).</li><li><b>r = 263 nm</b>: hole radius, so r ≈ 0.43a.</li><li>One row of holes is left out. That gap is where light will travel.</li></ul>
+ <div class="idea">From here on, the pictures are a <b>top view</b> of that thin top layer, with light moving through it.</div>`},
+{name:'Plain silicon',title:'Step 2. Light in plain silicon spreads everywhere',
+ geom:()=>({Wa:18,Ha:12,lattice:'tri'}),f:()=>0.29,src:()=>pointSrc(4,6),
+ labels:()=>[{p:[4,6],t:'Light source (laser)',o:[-1.4,-3.3]},{p:[11,8.2],t:'Plain silicon, no holes',o:[0.5,2.4]},{p:[8.6,4.2],t:'Waves spread in every direction',o:[2.4,-2.4]}],
+ body:`<p>Start with a slab of silicon with <b>no holes</b>, and switch on a small light source.</p><p>The orange and blue rings are the crests and troughs of the light wave. They move outward in <b>every direction</b>, like ripples from a stone dropped in a pond.</p>
+ <div class="idea">The problem: on a chip we want light to go <b>one way only</b>, along a path, and turn corners when we tell it to. Plain silicon can't do that by itself.</div><h3>Try this</h3><ul><li>Switch to <b>Brightness</b> to see where the energy goes.</li></ul>`},
+{name:'Add holes',title:'Step 3. Drill air holes: a photonic crystal',
+ geom:()=>({Wa:18,Ha:12,lattice:'tri',crystal:()=>true,yOrigin:6}),f:()=>0.36,src:()=>pointSrc(9.5,6+0.2887),
+ labels:()=>[{p:[9.5,6.29],t:'Light source',o:[-3.4,-3.6]},{p:[14,6],t:'Air hole',o:[1.4,-3.2]},{p:[10.5,7.2],t:'Light is trapped, it cannot spread',o:[1.6,3.4]}],
+ dims:()=>[{a:[2,9.46],b:[3,9.46],t:'a'}],
+ body:`<p>Now drill a regular pattern of air holes into the silicon (here a <b>triangular lattice</b>). A material with a repeating pattern like this is called a <b>photonic crystal</b>.</p>
+ <p>Same light source, but now the waves <b>can't escape</b>. They stay squeezed around the source and fade within a few holes.</p>
+ <div class="idea">Why: each row of holes reflects a little light. With a regular spacing, all those small reflections add up perfectly and send the light back. For a certain range of colours, the crystal acts like a <b>perfect mirror in every direction</b>.</div>`},
+{name:'Bandgap',title:'Step 4. The photonic bandgap: which colours get blocked',gap:true,
+ geom:()=>({Wa:16,Ha:12,lattice:st.lat,crystal:(x)=>x>5&&x<11}),f:()=>st.f,src:()=>{const o=[];for(let j=30;j<144-30;j++)o.push([3*A,j,1]);return o},
+ mon:()=>[seg(13,6,1,0,24)],
+ labels:()=>[{p:[3,4],t:'Flat light wave',o:[-0.6,-1.9]},{p:[8,6],t:'Photonic crystal block',o:[0,-4.3]},{p:[13,6],t:'Detector',o:[0.6,3.6]}],
+ body:`<p>The crystal only blocks a certain <b>range of frequencies</b> (colours). That range is the <b>photonic bandgap (PBG)</b>.</p><p>Send a flat wave at a block of crystal and use the slider to change its frequency. Watch the detector on the right.</p>
+ <ul><li><b>Inside the gap</b> (shaded): almost nothing gets through.</li><li><b>Outside the gap</b>: light passes through.</li></ul>
+ <div class="idea">In the project's gap map (slide 3), they chose hole sizes where the gap blocks <b>both</b> polarisations (TE and TM). That way, light can't leak out of the path in any form.</div>`},
+{name:'Remove a row',title:'Step 5. Remove one row: a waveguide',latToggle:true,
+ geom:()=>({Wa:18,Ha:12,lattice:st.lat,crystal:()=>true,yOrigin:6,path:[[-3,6],[30,6]]}),f:()=>FREQ[st.lat],src:()=>lineSrc(2,6,6),
+ mon:()=>[seg(4.5,6,1,0,24),seg(15,6,1,0,24)],
+ labels:()=>[{p:[9,6],t:'Missing row: the road for light',o:[0,-3.5]},{p:[9.5,7.8],t:'Holes on both sides act as mirrors',o:[0,2.8]},{p:[2,6],t:'Source',o:[0,2.6]}],
+ body:`<p>Leave out <b>one row of holes</b>. This "line defect" is a path where light is allowed, while the crystal on both sides still acts like a mirror wall.</p><p>Light now travels <b>along the path only</b>, without spreading out. That's a <b>photonic crystal waveguide (PCW)</b>.</p>
+ <h3>How they measure it</h3><p class="formula">Transmission efficiency  T = P<sub>out</sub> ÷ P<sub>in</sub> × 100%</p><p class="sub">P<sub>in</sub> is measured at the dashed "In" line, P<sub>out</sub> at the "Out" line.</p>
+ <h3>Try this</h3><ul><li>Switch between <b>triangular</b> and <b>square</b> lattices. The project tested both.</li></ul>`},
+{name:'Taper coupler',title:'Step 6. The taper: funnelling light in',
+ geom:()=>{const yc=6,xc=6,hw=x=>x<2.5?1.6:1.6-(1.05)*Math.min(1,(x-2.5)/(xc-2.5));return{Wa:16,Ha:12,lattice:'tri',yOrigin:yc,crystal:x=>x>=xc-0.2,path:[[-3,yc],[30,yc]],slab:(x,y)=>x>=xc||Math.abs(y-yc)<hw(x)}},
+ f:()=>0.29,src:()=>lineSrc(2.6,6,15),
+ labels:()=>[{p:[2.2,6],t:'Wide input waveguide',o:[0.4,-3.9]},{p:[4.6,6.8],t:'Taper (funnel)',o:[0,3.2]},{p:[10,6],t:'Light enters the crystal path',o:[0,-3.6]}],
+ body:`<p>Light usually arrives from a normal, <b>wider</b> waveguide. If it slammed straight into the narrow path, much of it would bounce back.</p>
+ <p>So the project uses a <b>dielectric taper coupler</b>, a silicon "funnel" that narrows gradually and guides light smoothly into the defect row.</p>
+ <h3>How they measure it</h3><p class="formula">Coupling efficiency  η<sub>c</sub> = P<sub>c</sub> ÷ P<sub>input</sub> × 100%</p><p class="sub">P<sub>c</sub> is the power that makes it into the crystal path.</p>
+ <div class="card"><b>Project results (Lumerical)</b><div class="meter"><span>Triangular</span><div class="bar"><span style="width:82.23%"></span></div><span class="v">82.23%</span></div><div class="meter"><span>Square</span><div class="bar"><span style="width:73.67%"></span></div><span class="v">73.67%</span></div></div>`},
+{name:'Bends',title:'Step 7. Turning corners: the real challenge',bends:true,
+ geom:()=>{const B=bendCase(st.bend);return{Wa:22,Ha:18,lattice:B.lat,crystal:()=>true,yOrigin:5,path:B.path}},
+ f:()=>FREQ[bendCase(st.bend).lat],src:()=>lineSrc(2,5,6),
+ mon:()=>{const B=bendCase(st.bend);return[seg(4.5,5,1,0,24),seg(B.mon[0],B.mon[1],B.dir[0],B.dir[1],24)]},
+ labels:()=>{const B=bendCase(st.bend),L=[{p:B.corner,t:st.bend==='two45'?'First 45° bend':'Bend',o:[2.6,-2.6]},{p:[2,5],t:'Source',o:[0,2.6]}];if(B.corner2)L.push({p:B.corner2,t:'Second 45° bend',o:[3.4,0.2]});return L},
+ body:`<p>A chip needs light to <b>change direction</b>. In ordinary waveguides, light escapes at sharp bends, which is the main problem this project tackles.</p>
+ <p>They tested bends of <b>30°, 45°, 60° and 90°</b>, plus a 90° turn built from <b>two 45° bends</b>. Pick one below and watch how much light comes out of the other arm.</p>
+ <div class="idea">Watch the corner: in sharp bends, part of the light reflects back or scatters, so the output is weaker. Two gentle 45° steps lose much less than one sharp 90° turn.</div>`},
+{name:'Results',title:'Step 8. The project\'s results',static:'results',
+ body:`<p>Here are all seven configurations the project simulated in Ansys Lumerical FDTD. Each was tested at its <b>best-case wavelength</b> (about 1450–1505 nm, near the 1550 nm telecom band).</p>
+ <h3>Reading the chart</h3><ul><li><b>Straight and gentle bends (0°–45°)</b>: about 67–78% of the light gets through.</li><li><b>Sharp single bends (60°, 90°, triangular lattice)</b>: only 21–39% gets through.</li><li><b>90° made of two 45° bends (square lattice)</b>: back up to 60.49%.</li></ul>
+ <div class="idea">Best overall: the straight triangular-lattice guide (77.66% transmission, 82.23% coupling).</div>`},
+{name:'Summary',title:'Step 9. Their target, and what they did',static:'summary',
+ body:`<h3>The target</h3><p>Build a <b>compact light path</b> for photonic integrated circuits (optical chips) that carries light efficiently and can <b>turn corners without losing much light</b>.</p>
+ <h3>What they tried</h3><ul><li>Designed a polysilicon slab full of air holes (a = 612 nm, r = 263 nm) on oxide and silicon.</li><li>Removed one row to make a light path (line defect).</li><li>Added a taper coupler to feed light in.</li><li>Simulated straight guides (triangular and square lattices) and 30°, 45°, 60°, 90° and 2×45° bends.</li><li>Measured coupling and transmission efficiency for each.</li></ul>
+ <h3>What they found</h3><ul><li>Straight and gentle bends work well.</li><li>Sharp bends waste most of the light.</li><li><b>For a 90° turn, use two 45° bends.</b> This is their main practical recommendation.</li></ul>
+ <h3>Why it matters</h3><p>Better bends mean smaller, faster, lower-loss optical chips, sensors and communication systems.</p>`}
+];
+
+/* ---------- UI ---------- */
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),off=document.createElement('canvas'),octx=off.getContext('2d');
+let sim=null,ref=null,geom=null,img=null,meters=null,mon=[],raf=0;
+
+$('rail').innerHTML=STEPS.map((s,i)=>`<button data-i="${i}"><b>${i+1}</b>${s.name}</button>`).join('');
+$('rail').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(+b.dataset.i)});
+$('prev').onclick=()=>go(st.step-1);$('next').onclick=()=>go(st.step+1);
+$('play').onclick=()=>{st.playing=!st.playing;$('play').textContent=st.playing?'Pause':'Play'};
+$('restart').onclick=()=>build();
+const setSeg=(ids,on)=>ids.forEach(id=>$(id).classList.toggle('on',id===on));
+$('vWave').onclick=()=>{st.view='wave';setSeg(['vWave','vGlow'],'vWave')};
+$('vGlow').onclick=()=>{st.view='glow';setSeg(['vWave','vGlow'],'vGlow')};
+$('sp1').onclick=()=>{st.speed=12;setSeg(['sp1','sp2'],'sp1')};
+$('sp2').onclick=()=>{st.speed=24;setSeg(['sp1','sp2'],'sp2')};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(st.step+1);if(e.key==='ArrowLeft')go(st.step-1)});
+
+function go(i){
+  if(i<0||i>=STEPS.length)return;
+  st.step=i;const S=STEPS[i];
+  if(i===2)st.f=0.36;
+  if(i===3&&!(st.f>=0.15&&st.f<=0.5))st.f=0.36;
+  document.querySelectorAll('#rail button').forEach((b,k)=>{b.toggleAttribute('aria-current',false);if(k===i){b.setAttribute('aria-current','step');b.scrollIntoView({block:'nearest',inline:'nearest'})}b.classList.toggle('done',k<i)});
+  $('kick').textContent=`Step ${i+1} of ${STEPS.length}`;
+  $('title').textContent=S.title;$('body').innerHTML=S.body;
+  $('prev').disabled=i===0;$('next').textContent=i===STEPS.length-1?'Back to start ↺':'Next step →';
+  $('next').onclick=()=>go(i===STEPS.length-1?0:i+1);
+  renderExtra();
+  const isStatic=!!S.static;
+  cv.hidden=isStatic;$('static').hidden=!isStatic;$('simctrl').hidden=isStatic;$('legend').hidden=isStatic;
+  $('stage').style.background=isStatic?'transparent':'#0b0d12';
+  if(isStatic){sim=null;$('static').innerHTML=STATIC[S.static]();}else build();
+  try{localStorage.setItem('pcw-step',i)}catch(e){}
+}
+
+function renderExtra(){
+  const S=STEPS[st.step];let h='';
+  if(S.gap){
+    h+=`<div class="card"><label for="fr"><b>Frequency</b> a/λ = <span id="fv">${st.f.toFixed(2)}</span></label><input type="range" id="fr" min="0.15" max="0.50" step="0.01" value="${st.f}">
+    <div class="sub" style="margin-bottom:8px">Lattice</div><div class="seg"><button data-l="tri" class="${st.lat==='tri'?'on':''}">Triangular</button><button data-l="sq" class="${st.lat==='sq'?'on':''}">Square</button></div>
+    <h3>Blocked range (bandgap)</h3><svg id="gapsvg" width="100%" height="120" role="img" aria-label="Transmission versus frequency"></svg>
+    <div class="meter"><span>Gets through</span><div class="bar"><span id="mT"></span></div><span class="v" id="vT">…</span></div><div class="sub" id="mS">Measuring…</div></div>`;
+  }
+  if(S.latToggle){
+    h+=`<div class="card"><div class="sub" style="margin-bottom:6px">Lattice</div><div class="seg"><button data-l="tri" class="${st.lat==='tri'?'on':''}">Triangular</button><button data-l="sq" class="${st.lat==='sq'?'on':''}">Square</button></div>${meterHTML(st.lat==='tri'?77.66:75.62)}</div>`;
+  }
+  if(S.bends){
+    const opts=[[30,'30°'],[45,'45°'],[60,'60°'],[90,'90° sharp'],['two45','90° as 2×45°']];
+    const B=bendCase(st.bend);
+    h+=`<div class="card"><div class="chips" id="bendBtns">${opts.map(([k,l])=>`<button class="btn ${String(k)===String(st.bend)?'on':''}" data-b="${k}">${l}</button>`).join('')}</div>
+    <p class="sub" style="margin:10px 0 0">Lattice used (same as the project): <b>${B.lat==='tri'?'Triangular':'Square'}</b></p>${meterHTML(B.proj)}</div>`;
+  }
+  $('extra').innerHTML=h;
+  $('extra').querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{st.lat=b.dataset.l;renderExtra();build()});
+  $('extra').querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{st.bend=b.dataset.b==='two45'?'two45':+b.dataset.b;renderExtra();build()});
+  const fr=$('fr');if(fr){fr.oninput=()=>{st.f=+fr.value;$('fv').textContent=st.f.toFixed(2);drawGap()};fr.onchange=()=>build();drawGap()}
+}
+function meterHTML(proj){
+  return `<div class="meter"><span>Light in</span><div class="bar"><span id="mIn"></span></div><span class="v" id="vIn">…</span></div>
+  <div class="meter"><span>Light out</span><div class="bar"><span id="mOut"></span></div><span class="v" id="vOut">…</span></div>
+  <div style="display:flex;gap:20px;flex-wrap:wrap;margin-top:10px"><div><div class="sub">This simulation</div><div class="big" id="vT">…</div></div><div><div class="sub">Project (Lumerical)</div><div class="big" style="color:var(--si)">${proj.toFixed(2)}%</div></div></div>
+  <div class="sub" id="mS">Measuring… light is still travelling</div>`;
+}
+function drawGap(){
+  const s=$('gapsvg');if(!s)return;const W=s.clientWidth||300,H=120,d=GAP[st.lat],n=d.length;if(!n)return;
+  const x=f=>8+(f-0.15)/0.35*(W-16),y=v=>H-22-v*(H-34);
+  let blk='';d.forEach((v,i)=>{if(v<0.05){const f=0.15+i/100;blk+=`<rect x="${x(f-0.005)}" y="6" width="${x(0.16)-x(0.15)+0.5}" height="${H-28}" fill="var(--si)" opacity=".18"/>`}});
+  const pts=d.map((v,i)=>`${x(0.15+i/100)},${y(v)}`).join(' ');
+  s.innerHTML=blk+`<polyline points="${pts}" fill="none" stroke="var(--ink)" stroke-width="2"/><line x1="${x(st.f)}" x2="${x(st.f)}" y1="4" y2="${H-22}" stroke="#ff5a1f" stroke-width="3"/>
+  <text x="8" y="${H-6}" font-size="12" fill="var(--mute)">0.15</text><text x="${W-8}" y="${H-6}" font-size="12" fill="var(--mute)" text-anchor="end">0.50  a/λ</text><text x="${W/2}" y="${H-6}" font-size="12" fill="var(--mute)" text-anchor="middle">shaded = blocked</text>`;
+}
+
+function build(){
+  const S=STEPS[st.step];if(S.static)return;
+  const g=S.geom();geom=buildGeom(g);geom.cfg=g;
+  const om=2*Math.PI*S.f()/A;
+  sim=makeSim(geom,om,S.src());
+  ref=null;
+  if(S.gap){const g2={...g,crystal:null};ref=makeSim(buildGeom(g2),om,S.src())}
+  mon=S.mon?S.mon():[];meters={acc:mon.map(()=>0),ref:0,cnt:0};
+  off.width=geom.W;off.height=geom.H;img=octx.createImageData(geom.W,geom.H);
+  sizeCanvas();
+}
+function sizeCanvas(){
+  if(!geom)return;const w=cv.parentElement.clientWidth,dpr=Math.min(2,window.devicePixelRatio||1);
+  const h=w*geom.H/geom.W;cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);cv.style.height=h+'px';ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+const ro=new ResizeObserver(()=>{sizeCanvas();drawGap()});ro.observe($('stage'));
+
+const WARM={3:1400,4:1800,6:2400};
+function tick(){
+  raf=requestAnimationFrame(tick);
+  if(!sim)return;
+  if(st.playing){
+    const warm=WARM[st.step]??1e9;
+    for(let k=0;k<st.speed;k++){
+      sim.step();if(ref)ref.step();
+      if(sim.n>warm){mon.forEach((m,i)=>meters.acc[i]+=sim.flux(m));if(ref)meters.ref+=ref.flux(mon[0]);meters.cnt++}
+    }
+    const G=sim.glow,Hz=sim.Hz;for(let i=0;i<G.length;i++)G[i]=G[i]*.9+.1*Hz[i]*Hz[i];
+    updateMeters();
+  }
+  draw();
+}
+function updateMeters(){
+  if(!mon.length||!$('vT'))return;
+  const c=meters.cnt,need=500;
+  if(c<need){const warm=WARM[st.step],p=Math.min(1,sim.n/(warm+need));$('mS').textContent=`Measuring… light is still travelling (${Math.round(p*100)}%)`;return}
+  let T;
+  if(ref){T=meters.acc[0]/meters.ref}else{T=meters.acc[1]/meters.acc[0];
+    $('mIn').style.width='100%';$('vIn').textContent='100%';}
+  T=Math.max(0,Math.min(1,T));const pct=(T*100).toFixed(0)+'%';
+  $('vT').textContent=pct;
+  if(ref){$('mT').style.width=pct;$('mS').textContent=T<0.05?'Blocked: this frequency is inside the bandgap.':T>0.5?'Passing: this frequency is outside the bandgap.':'Partly passing: near the edge of the gap.'}
+  else{$('mOut').style.width=pct;$('vOut').textContent=pct;$('mS').textContent='Measured in this simplified 2D model. Compare it with the project\'s Lumerical value: the trend is what matters.'}
+}
+function draw(){
+  const{W,H,eps}=geom,Hz=sim.Hz,G=sim.glow,d=img.data;
+  let M=1e-9;
+  if(st.view==='wave'){for(let i=0;i<Hz.length;i+=3){const a=Math.abs(Hz[i]);if(a>M)M=a}}else{for(let i=0;i<G.length;i+=3)if(G[i]>M)M=G[i]}
+  const sc=st.view==='wave'?1/(0.5*M):1/(0.35*M);
+  for(let k=0;k<W*H;k++){
+    const si=eps[k]>6,f=(eps[k]-1)/(EPS-1);
+    let r=6+f*36,g=8+f*43,b=12+f*58;
+    if(st.view==='wave'){let v=Hz[k]*sc;v=Math.sign(v)*Math.min(1,Math.sqrt(Math.abs(v)));
+      if(v>0){r+=v*249;g+=v*120;b+=v*40}else{v=-v;r+=v*50;g+=v*150;b+=v*243}}
+    else{let v=Math.min(1,Math.sqrt(G[k]*sc));r+=v*255;g+=v*170*v+v*30;b+=v*v*90}
+    const o=k*4;d[o]=r>255?255:r;d[o+1]=g>255?255:g;d[o+2]=b>255?255:b;d[o+3]=255;
+  }
+  octx.putImageData(img,0,0);
+  const w=cv.clientWidth,h=cv.clientHeight,s=w/W;
+  ctx.imageSmoothingEnabled=true;ctx.drawImage(off,0,0,w,h);
+  const P=(x,y)=>[x*A*s,y*A*s];
+  const S=STEPS[st.step];
+  // monitors
+  mon.forEach((m,i)=>{const[cx,cy]=P(m.cx,m.cy),hl=m.h*s,tx=-m.ny,ty=m.nx;
+    ctx.setLineDash([5,4]);ctx.strokeStyle='#ffffff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx-tx*hl,cy-ty*hl);ctx.lineTo(cx+tx*hl,cy+ty*hl);ctx.stroke();ctx.setLineDash([]);
+    const name=S.gap?'':(i===0?'In':'Out');if(name)tag(cx+tx*hl,cy+ty*hl+4,name,'#ffffff','#0b0d12',true)});
+  // dims
+  (S.dims?S.dims():[]).forEach(dm=>{const[ax,ay]=P(dm.a[0],dm.a[1]-0.62),[bx]=P(dm.b[0],0);ctx.strokeStyle='#ffd27a';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,ay);ctx.moveTo(ax,ay-5);ctx.lineTo(ax,ay+5);ctx.moveTo(bx,ay-5);ctx.lineTo(bx,ay+5);ctx.stroke();tag((ax+bx)/2,ay-22,'a = 612 nm','#ffd27a','#0b0d12',true)});
+  // labels
+  const fs=w<520?11:13;
+  (S.labels?S.labels():[]).forEach(L=>{const[px,py]=P(L.p[0],L.p[1]),[qx,qy]=P(L.p[0]+L.o[0],L.p[1]+L.o[1]);
+    ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(qx,qy);ctx.stroke();
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px,py,3.5,0,7);ctx.fill();
+    tag(qx,qy,L.t,'#0b0d12','#ffffff',false,fs)});
+}
+function tag(x,y,t,fg,bg,small,fs){
+  fs=fs||12;ctx.font=`600 ${fs}px "IBM Plex Sans",system-ui,sans-serif`;const w=ctx.measureText(t).width+14,h=fs+10;
+  const cw=cv.clientWidth,ch=cv.clientHeight;let bx=Math.max(3,Math.min(cw-w-3,x-w/2)),by=Math.max(3,Math.min(ch-h-3,y-h/2));
+  ctx.fillStyle=bg;ctx.globalAlpha=small?.85:.94;ctx.beginPath();ctx.roundRect(bx,by,w,h,6);ctx.fill();ctx.globalAlpha=1;
+  ctx.fillStyle=fg;ctx.textBaseline='middle';ctx.fillText(t,bx+7,by+h/2+.5);
+}
+
+/* ---------- static figures ---------- */
+const STATIC={
+chip(){
+  let holes='';for(let j=0;j<6;j++)for(let i=0;i<9;i++){const x=40+i*36+(j%2?18:0),y=40+j*31.2;if(j===3)continue;if(x>340)continue;holes+=`<circle cx="${x}" cy="${y}" r="15.5" fill="var(--bg)" stroke="var(--si)" stroke-width="1"/>`}
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px">
+  <figure style="margin:0"><svg viewBox="0 0 400 260" width="100%" role="img" aria-label="Cross-section of the chip layers">
+   <text x="10" y="20" font-size="14" font-weight="600" fill="var(--ink)">Side view (cross-section)</text>
+   <rect x="20" y="40" width="250" height="30" fill="var(--si)"/>${[0,1,2,3,4,5].map(i=>i===3?'':`<rect x="${34+i*40}" y="40" width="18" height="30" fill="var(--bg)"/>`).join('')}
+   <rect x="20" y="70" width="250" height="90" fill="var(--ox)"/>
+   <rect x="20" y="160" width="250" height="70" fill="var(--subs)"/>
+   <text x="280" y="52" font-size="13" fill="var(--ink)" font-weight="600">Polysilicon</text><text x="280" y="67" font-size="12" fill="var(--mute)">245 nm, has holes</text>
+   <text x="280" y="112" font-size="13" fill="var(--ink)" font-weight="600">Oxide (SiO₂)</text><text x="280" y="127" font-size="12" fill="var(--mute)">1224 nm</text>
+   <text x="280" y="192" font-size="13" fill="var(--ink)" font-weight="600">Silicon</text><text x="280" y="207" font-size="12" fill="var(--mute)">substrate</text>
+   
+   <text x="20" y="250" font-size="12" fill="var(--mute)">Air holes go through the top layer only.</text>
+  </svg></figure>
+  <figure style="margin:0"><svg viewBox="0 0 380 260" width="100%" role="img" aria-label="Top view of the hole lattice">
+   <text x="10" y="20" font-size="14" font-weight="600" fill="var(--ink)">Top view (triangular lattice)</text>
+   <g transform="translate(0,18)"><rect x="18" y="18" width="340" height="190" fill="var(--si)" opacity=".9"/>${holes}
+   <rect x="18" y="125" width="340" height="12" fill="none"/>
+   <line x1="18" y1="133.6" x2="358" y2="133.6" stroke="var(--laser)" stroke-width="4" stroke-dasharray="10 6"/>
+   <path d="M352 133.6 l-12 -7 v14z" fill="var(--laser)"/>
+   <line x1="40" y1="12" x2="76" y2="12" stroke="var(--ink)"/><line x1="40" y1="7" x2="40" y2="17" stroke="var(--ink)"/><line x1="76" y1="7" x2="76" y2="17" stroke="var(--ink)"/>
+   <text x="84" y="16" font-size="12" fill="var(--ink)" font-weight="600">a = 612 nm</text>
+   <line x1="166" y1="71.2" x2="181.5" y2="71.2" stroke="var(--laser)" stroke-width="2"/><text x="186" y="68" font-size="12" fill="var(--ink)" font-weight="600" paint-order="stroke" stroke="var(--bg)" stroke-width="3">r = 263 nm</text></g>
+   <text x="20" y="250" font-size="12" fill="var(--mute)">Orange dashes: the missing row, where light travels.</text>
+  </svg></figure></div>`},
+results(){
+  const rows=PROJ.map(p=>`<div class="meter" style="grid-template-columns:minmax(0,10em) minmax(0,1fr) 4.4em"><span>${p.b}<br><span class="sub">${p.lat}</span></span><div class="bar" style="height:18px"><span style="width:${p.T}%;background:${p.T<45?'var(--bad)':p.lat==='Triangular'?'var(--laser)':'var(--si)'}"></span></div><span class="v">${p.T.toFixed(2)}%</span></div>`).join('');
+  return `<h3 style="font-size:20px;margin:0 0 4px">Transmission efficiency by configuration</h3><p class="sub" style="margin:0 0 10px">Orange: triangular lattice · Blue: square lattice · Red: big losses</p>${rows}
+  <div class="scroll" style="margin-top:16px"><table style="border-collapse:collapse;width:100%;font-size:14px"><thead><tr>${['Bend','Lattice','Best λ (nm)','P in (W/m²)','P out (W/m²)','T'].map(h=>`<th style="text-align:${h==='Bend'||h==='Lattice'?'left':'right'};padding:6px;border-bottom:1px solid var(--line);white-space:nowrap">${h}</th>`).join('')}</tr></thead><tbody>
+  ${PROJ.map(p=>`<tr><td style="padding:6px;border-bottom:1px solid var(--line)">${p.b}</td><td style="padding:6px;border-bottom:1px solid var(--line)">${p.lat}</td><td style="padding:6px;border-bottom:1px solid var(--line);text-align:right">${p.wl}</td><td style="padding:6px;border-bottom:1px solid var(--line);text-align:right">${p.pin}</td><td style="padding:6px;border-bottom:1px solid var(--line);text-align:right">${p.pout}</td><td style="padding:6px;border-bottom:1px solid var(--line);text-align:right;font-weight:600">${p.T}%</td></tr>`).join('')}</tbody></table></div>
+  <p class="sub">Source: project slides 7–14 (Ansys Lumerical FDTD).</p>`},
+summary(){
+  const card=(path,label,val,good)=>`<figure style="margin:0;background:var(--bg);border-radius:12px;padding:12px;border:1px solid var(--line)"><svg viewBox="0 0 160 120" width="100%" role="img" aria-label="${label}"><rect x="6" y="6" width="148" height="108" rx="8" fill="var(--si)" opacity=".16"/><path d="${path}" fill="none" stroke="var(--laser)" stroke-width="9" stroke-linecap="round" stroke-linejoin="${good?'round':'miter'}"/>${good?'':'<g stroke="var(--bad)" stroke-width="2.5"><path d="M108 22 l14 -10 M112 30 l18 -2 M104 16 l4 -12"/></g>'}</svg>
+  <figcaption style="font-weight:600;margin-top:6px">${label}</figcaption><div class="big" style="font-size:30px;color:${good?'var(--good)':'var(--bad)'}">${val}</div></figure>`;
+  return `<h3 style="font-size:20px;margin:0 0 10px">The one-picture summary</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">
+  ${card('M16 60 H144','Straight path','77.66%',true)}${card('M16 26 H104 V110','One sharp 90° turn','39.4%',false)}${card('M16 26 H76 L110 60 V110','Two 45° turns','60.49%',true)}</div>
+  <p style="margin:14px 0 0">Light, like a fast car, handles a gentle curve much better than a hairpin. Splitting one sharp turn into two softer ones keeps far more of it on the road.</p>`}
+};
+
+let start=0;try{start=+(localStorage.getItem('pcw-step')||0)||0}catch(e){}
+go(Math.min(start,STEPS.length-1));
+tick();
+}
+</script>
+</body>
+</html>
