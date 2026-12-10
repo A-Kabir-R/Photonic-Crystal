@@ -42,16 +42,22 @@ button{font:inherit;color:inherit}
 </style>
 <header class="band top"><div class="wrap">
   <h1>How light travels through a photonic crystal waveguide</h1>
-  <p>A step-by-step guide to the EEE-4200 project on 2D photonic crystal waveguides. The picture on each step is a live simulation: real light waves solved in your browser.</p>
+  <p>A step-by-step guide to the EEE-4200 project on 2D photonic crystal waveguides. Each picture is a 3D model of the chip you can rotate, with light waves solved live in your browser and shown as ripples on its surface.</p>
   <nav class="rail" id="rail" aria-label="Steps"></nav>
 </div></header>
 
 <style>
 .main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:clamp(18px,3vw,36px);align-items:start}
 @media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
-.stage{background:#0b0d12;border-radius:14px;overflow:hidden;position:relative}
-.stage canvas{display:block;width:100%;height:auto}
+.stage{border-radius:14px;overflow:hidden;position:relative}
+.stage{background:linear-gradient(180deg,#f7f9fc,#dde5ef);border:1px solid var(--line)}
+#three{width:100%;height:420px;touch-action:none;cursor:grab}#three canvas{display:block}
+#ov,#lbls{position:absolute;left:0;top:0;width:100%;pointer-events:none}#ov{height:100%}
+.lb{position:absolute;left:0;top:0;background:#fff;color:#16181d;border:1px solid #c9d2dd;border-radius:7px;padding:3px 8px;font:600 13px/1.3 "IBM Plex Sans",system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 6px rgba(20,30,50,.12)}
+.lb.mon{background:#fff4cc;border-color:#e0a800}
+@media(max-width:520px){.lb{font-size:11px;padding:2px 6px}}
 .stage .static{background:var(--card);padding:16px}
+.stage.flat{background:transparent;border:0}
 .ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:15px}
 .btn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -65,18 +71,20 @@ button{font:inherit;color:inherit}
 </style>
 <main class="band" style="padding-top:20px"><div class="wrap main">
   <section aria-label="Simulation">
-    <div class="stage" id="stage"><canvas id="cv" aria-label="Live light simulation"></canvas><div class="static" id="static" hidden></div></div>
+    <div class="stage" id="stage"><div id="three" aria-label="3D light simulation; drag to rotate"></div><svg id="ov" aria-hidden="true"></svg><div id="lbls"></div><div class="static" id="static" hidden></div></div>
     <div class="ctrl" id="simctrl">
       <button class="btn primary" id="play">Pause</button>
       <button class="btn" id="restart">Restart</button>
-      <div class="seg" role="group" aria-label="View"><button id="vWave" class="on">Waves</button><button id="vGlow">Brightness</button></div>
-      <div class="seg" role="group" aria-label="Speed"><button id="sp1" class="on">1×</button><button id="sp2">2×</button></div>
+      <div class="seg" role="group" aria-label="Camera"><button id="c3d" class="on">3D</button><button id="ctop">Top view</button></div>
+      <div class="seg" role="group" aria-label="View" id="segView"><button id="vWave" class="on">Waves</button><button id="vGlow">Brightness</button></div>
+      <div class="seg" role="group" aria-label="Speed" id="segSpeed"><button id="sp1" class="on">1×</button><button id="sp2">2×</button></div>
     </div>
     <div class="legend" id="legend">
-      <span><i style="background:#ff7a3a"></i>Wave crest (+)</span>
-      <span><i style="background:#3aa0ff"></i>Wave trough (−)</span>
-      <span><i style="background:#2a3344"></i>Silicon</span>
-      <span><i style="background:#07090d;border:1px solid #555"></i>Air (holes)</span>
+      <span id="lgWave"><i style="background:#ff5a1f"></i>Wave crest (up) <i style="background:#1f6fe0;margin-left:10px"></i>Wave trough (down), drawn floating just above the chip</span>
+      <span><i style="background:#8ea3bd"></i>Polysilicon</span>
+      <span><i style="background:#bcd8f0"></i>Oxide (seen through holes)</span>
+      <span><i style="background:#e0a800"></i>Power monitor</span>
+      <span>Drag to rotate · scroll or pinch to zoom</span>
     </div>
   </section>
 
@@ -127,7 +135,10 @@ input[type=range]{width:100%;accent-color:var(--laser);height:32px}
   <p>Frequencies are shown as a/λ (lattice spacing ÷ wavelength). Because the real chip is a thin 245 nm slab, light sees a lower effective index, so in the real device the same physics happens near 1450–1500 nm, which is where the project worked.</p>
 </div></footer>
 
-<script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 {
 /* ---------- FDTD engine (TE: Hz, Ex, Ey) ---------- */
 const EPS=11.56, R=0.43, A=12;
@@ -209,18 +220,22 @@ const STEPS=[
  <div class="idea"><b>The project's question:</b> can a <b>photonic crystal waveguide</b> carry light efficiently, including around 30°, 45°, 60° and 90° bends? And what's the best way to make a sharp turn?</div>
  <h3>Where this is used</h3><ul><li>Optical chips and interconnects inside computers</li><li>Optical communication (fibre networks)</li><li>Optical sensors</li><li><b>HAMR hard drives</b> (heat-assisted magnetic recording): a waveguide with a bend carries laser light to the drive's head to heat tiny spots on the disk</li></ul>`,
  keys:[['PIC','Photonic integrated circuit: a chip that processes light.'],['Waveguide','A path that keeps light inside it, like a pipe for light.']]},
-{name:'The chip',title:'What the device looks like',static:'chip',
+{name:'The chip',title:'What the device looks like (3D)',noSim:true,
+ geom:()=>{const yc=6,xc=6,hw=x=>x<2.5?1.6:1.6-(1.05)*Math.min(1,(x-2.5)/(xc-2.5));return{Wa:16,Ha:12,lattice:'tri',yOrigin:yc,crystal:x=>x>=xc-0.2,path:[[-3,yc],[30,yc]],slab:(x,y)=>x>=xc||Math.abs(y-yc)<hw(x)}},
+ labels:()=>[{p:[13,6],t:'Missing row = light path',o:[3,3.2]},{p:[10,7.732],t:'Air hole (r = 263 nm)',o:[1.5,3.4]},{p:[3.2,6],t:'Taper: 10 µm → 0.848 µm',o:[0,-3.6]}],
+ dims:()=>[{a:[12,2.536],b:[13,2.536]}],
+ labels3:(Wa,Ha)=>[{a:[Wa/2-1.2,-TH/2,Ha/2],b:[Wa/2+1.6,1.2,Ha/2+2.6],t:'Polysilicon, 245 nm'},{a:[Wa/2-0.6,-TH-OX/2,Ha/2],b:[Wa/2+2.6,-1.4,Ha/2+3.4],t:'Oxide (SiO₂), 1224 nm'},{a:[Wa/2-0.3,-TH-OX-SUB/2,Ha/2],b:[Wa/2+2.8,-3.8,Ha/2+2.6],t:'Silicon substrate'}],
  one:'A thin silicon layer full of air holes, with one row missing, sitting on glass (oxide) and a silicon base.',
  body:`<h3>Three layers, bottom to top</h3><ul><li><b>Silicon substrate</b>: the base wafer.</li><li><b>Oxide (SiO₂), 1224 nm</b>: an insulating layer, so light doesn't leak down.</li><li><b>Polysilicon, 245 nm</b>: the thin top layer where light travels, drilled with air holes.</li></ul>
  <h3>The hole pattern</h3><ul><li><b>a = 612 nm</b>: distance between hole centres (lattice constant).</li><li><b>r = 263 nm</b>: hole radius, so r/a = 0.43.</li><li>One row of holes is left out. That's where light travels.</li></ul>
  <h3>The entrance (taper coupler)</h3><ul><li>A triangular silicon "funnel", <b>245 nm</b> thick, <b>10 µm</b> wide at the start, narrowing to <b>0.848 µm</b> where it meets the crystal path.</li></ul>
- <p class="sub">Layer thicknesses were taken from experimental (fabricated) values so the model matches a real chip.</p>`,
+ <p class="sub">Layer thicknesses were taken from experimental (fabricated) values. The 3D model keeps their true proportions. Drag it to rotate, and look into a hole to see the oxide underneath.</p>`,
  keys:[['Lattice constant (a)','The repeat distance of the hole pattern.'],['Polysilicon','Silicon made of many small crystals; easy to deposit as a thin film.']]},
 {name:'Plain silicon',title:'Light in plain silicon spreads everywhere',
  one:'Without any pattern, light from a source spreads out in all directions, so it cannot be steered.',
  geom:()=>({Wa:18,Ha:12,lattice:'tri'}),f:()=>0.29,src:()=>pointSrc(4,6),
  labels:()=>[{p:[4,6],t:'Light source (laser)',o:[-1.4,-3.3]},{p:[11,8.2],t:'Plain silicon, no holes',o:[0.5,2.4]},{p:[8.6,4.2],t:'Waves spread in every direction',o:[2.4,-2.4]}],
- body:`<p>Here's a top view of a silicon slab with <b>no holes</b> and a small light source switched on.</p><p>The orange and blue rings are the <b>crests and troughs</b> of the light wave. They move outward in every direction, like ripples on a pond.</p>
+ body:`<p>Here's the top silicon layer with <b>no holes</b> and a small light source switched on.</p><p>The orange humps and blue dips are the <b>crests and troughs</b> of the light wave. They move outward in every direction, like ripples on a pond.</p>
  <div class="idea">On a chip we want light to go <b>one way only</b>, along a path, and turn where we choose. Plain silicon can't do that by itself.</div><h3>Try this</h3><ul><li>Press <b>Brightness</b> to see where the energy goes instead of the wave shape.</li></ul>`,
  keys:[['Wavelength (λ)','Distance between two crests. The project uses about 1400–1600 nm (infrared).']]},
 {name:'Add holes',title:'Drill air holes: a photonic crystal',
@@ -309,7 +324,6 @@ const QUIZ=[
 
 /* ---------- UI ---------- */
 const $=id=>document.getElementById(id);
-const cv=$('cv'),ctx=cv.getContext('2d'),off=document.createElement('canvas'),octx=off.getContext('2d');
 let sim=null,ref=null,geom=null,img=null,meters=null,mon=[],raf=0;
 
 $('rail').innerHTML=STEPS.map((s,i)=>`<button data-i="${i}"><b>${i+1}</b>${s.name}</button>`).join('');
@@ -322,6 +336,7 @@ $('vWave').onclick=()=>{st.view='wave';setSeg(['vWave','vGlow'],'vWave')};
 $('vGlow').onclick=()=>{st.view='glow';setSeg(['vWave','vGlow'],'vGlow')};
 $('sp1').onclick=()=>{st.speed=12;setSeg(['sp1','sp2'],'sp1')};
 $('sp2').onclick=()=>{st.speed=24;setSeg(['sp1','sp2'],'sp2')};
+$('c3d').onclick=()=>setCam('3d');$('ctop').onclick=()=>setCam('top');
 document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(st.step+1);if(e.key==='ArrowLeft')go(st.step-1)});
 
 function go(i){
@@ -335,8 +350,9 @@ function go(i){
   $('next').onclick=()=>go(i===STEPS.length-1?0:i+1);
   renderExtra();
   const isStatic=!!S.static;
-  cv.hidden=isStatic;$('static').hidden=!isStatic;$('simctrl').hidden=isStatic;$('legend').hidden=isStatic;
-  $('stage').style.background=isStatic?'transparent':'#0b0d12';
+  ['three','ov','lbls'].forEach(id=>$(id).hidden=isStatic);$('static').hidden=!isStatic;$('simctrl').hidden=isStatic;$('legend').hidden=isStatic;
+  $('stage').classList.toggle('flat',isStatic);
+  ['play','restart','segView','segSpeed','lgWave'].forEach(id=>$(id).hidden=!!S.noSim);
   if(isStatic){sim=null;geom=null;$('static').innerHTML=STATIC[S.static]();if(S.static==='quiz')bindQuiz();}else build();
   try{localStorage.setItem('pcw-step2',i)}catch(e){}
 }
@@ -391,24 +407,138 @@ function drawGap(){
 function build(){
   const S=STEPS[st.step];if(S.static)return;
   const g=S.geom();geom=buildGeom(g);geom.cfg=g;
-  const om=2*Math.PI*S.f()/A;
-  sim=makeSim(geom,om,S.src());
-  ref=null;
-  if(S.gap){const g2={...g,crystal:null};ref=makeSim(buildGeom(g2),om,S.src())}
-  mon=S.mon?S.mon():[];meters={acc:mon.map(()=>0),ref:0,cnt:0};
-  off.width=geom.W;off.height=geom.H;img=octx.createImageData(geom.W,geom.H);
-  sizeCanvas();
+  sim=null;ref=null;mon=[];
+  if(!S.noSim){const om=2*Math.PI*S.f()/A;sim=makeSim(geom,om,S.src());
+    if(S.gap){const g2={...g,crystal:null};ref=makeSim(buildGeom(g2),om,S.src())}
+    mon=S.mon?S.mon():[];}
+  meters={acc:mon.map(()=>0),ref:0,cnt:0};
+  sizeView();buildScene(S);
 }
-function sizeCanvas(){
-  if(!geom)return;const w=cv.parentElement.clientWidth,dpr=Math.min(2,window.devicePixelRatio||1);
-  const h=w*geom.H/geom.W;cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);cv.style.height=h+'px';ctx.setTransform(dpr,0,0,dpr,0,0);
+/* ---------- 3D view ---------- */
+const host=$('three'),ov=$('ov'),lbls=$('lbls');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+host.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(38,1.6,0.1,600);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;controls.maxPolarAngle=Math.PI*0.495;controls.minDistance=4;controls.maxDistance=80;
+scene.add(new THREE.HemisphereLight(0xffffff,0xc9d3df,1.5));
+const sun=new THREE.DirectionalLight(0xffffff,1.7);sun.position.set(-12,30,18);scene.add(sun);
+const world=new THREE.Group();scene.add(world);
+const R_HOLE=R,TH=245/612,OX=1224/612,SUB=1.6; // layer thicknesses in units of a
+let field=null,fieldStep=2,labelEls=[],labelDefs=[],D=20;
+const C_SI=new THREE.Color('#8ea3bd'),C_CREST=new THREE.Color('#ff5a1f'),C_TROUGH=new THREE.Color('#1f6fe0'),C_GLOW=new THREE.Color('#ff8a2a'),C_HOT=new THREE.Color('#ffd23a');
+
+function disposeAll(o){o.traverse(n=>{if(n.geometry)n.geometry.dispose();if(n.material){(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>{if(m.map)m.map.dispose();m.dispose()})}})}
+const W3=(x,y,h=0)=>new THREE.Vector3(x-geom.cfg.Wa/2,h,y-geom.cfg.Ha/2);
+
+function buildScene(S){
+  disposeAll(world);world.clear();
+  const{Wa,Ha}=geom.cfg,slab=geom.cfg.slab||(()=>true);
+  const box=(w,h,d,col,y,op=1)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:col,roughness:.85,transparent:op<1,opacity:op}));m.position.y=y;world.add(m);return m};
+  box(Wa,SUB,Ha,'#7c8696',-TH-OX-SUB/2);
+  box(Wa,OX,Ha,'#bcd8f0',-TH-OX/2,0.92);
+  // polysilicon top: texture with holes cut out (alpha), drawn on two faces
+  const R=8,cw=Math.round(Wa*R*4),ch=Math.round(Ha*R*4),cvs=document.createElement('canvas');cvs.width=cw;cvs.height=ch;
+  const g=cvs.getContext('2d'),sx=cw/Wa;
+  g.fillStyle='#8ea3bd';
+  if(geom.cfg.slab){for(let j=0;j<ch;j+=2)for(let i=0;i<cw;i+=2)if(slab((i+1)/sx,(j+1)/sx))g.fillRect(i,j,2,2)}else g.fillRect(0,0,cw,ch);
+  g.globalCompositeOperation='destination-out';
+  for(const h of geom.holes){g.beginPath();g.arc(h[0]*sx,h[1]*sx,R_HOLE*sx,0,7);g.fill()}
+  g.globalCompositeOperation='source-over';
+  const tex=new THREE.CanvasTexture(cvs);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
+  const topMat=new THREE.MeshStandardMaterial({map:tex,alphaTest:0.5,roughness:.55,metalness:.05,side:THREE.DoubleSide});
+  for(const y of [0,-TH]){const p=new THREE.Mesh(new THREE.PlaneGeometry(Wa,Ha),topMat);p.rotation.x=-Math.PI/2;p.position.y=y;world.add(p)}
+  // slab side walls where silicon reaches the edge
+  const sideMat=new THREE.MeshStandardMaterial({color:'#7d93ae',roughness:.7});
+  const x0=geom.cfg.slab?6:0;
+  [[(x0+Wa)/2,0,Wa-x0,0.04],[(x0+Wa)/2,Ha,Wa-x0,0.04]].forEach(([cx,cy,w,d])=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,TH,d),sideMat);m.position.copy(W3(cx,cy,-TH/2));world.add(m)});
+  [[Wa,Ha/2]].concat(x0?[]:[[0,Ha/2]]).forEach(([cx,cy])=>{const m=new THREE.Mesh(new THREE.BoxGeometry(0.04,TH,Ha),sideMat);m.position.copy(W3(cx,cy,-TH/2));world.add(m)});
+  if(geom.cfg.slab){ // taper sides as an extruded shape
+    const sh=new THREE.Shape();const yc=6;[[0,yc-1.6],[2.5,yc-1.6],[6,yc-0.55],[6,yc+0.55],[2.5,yc+1.6],[0,yc+1.6]].forEach((p,i)=>i?sh.lineTo(p[0],p[1]):sh.moveTo(p[0],p[1]));
+    const ex=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:TH*0.98,bevelEnabled:false}),sideMat);ex.rotation.x=Math.PI/2;ex.position.set(-Wa/2,-0.002,-Ha/2);world.add(ex);
+  }
+  // hole walls
+  const inside=geom.holes.filter(h=>h[0]>R_HOLE&&h[0]<Wa-R_HOLE&&h[1]>R_HOLE&&h[1]<Ha-R_HOLE&&slab(h[0],h[1]));
+  const wall=new THREE.InstancedMesh(new THREE.CylinderGeometry(R_HOLE,R_HOLE,TH,28,1,true),new THREE.MeshStandardMaterial({color:'#4d5f78',roughness:.6,side:THREE.DoubleSide}),Math.max(1,inside.length));
+  const M=new THREE.Matrix4();inside.forEach((h,i)=>{M.makeTranslation(h[0]-Wa/2,-TH/2,h[1]-Ha/2);wall.setMatrixAt(i,M)});wall.count=inside.length;world.add(wall);
+  // wave surface
+  field=null;
+  if(sim){
+    const nx=Math.floor(geom.W/fieldStep),ny=Math.floor(geom.H/fieldStep),pos=new Float32Array(nx*ny*3),col=new Float32Array(nx*ny*4),idx=[];
+    for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i;pos[k*3]=(i*fieldStep+.5)/A-Wa/2;pos[k*3+1]=0.06;pos[k*3+2]=(j*fieldStep+.5)/A-Ha/2}
+    for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const a=j*nx+i,b=a+1,c=a+nx,d=c+1;idx.push(a,c,b,b,c,d)}
+    const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.BufferAttribute(pos,3));fg.setAttribute('color',new THREE.BufferAttribute(col,4));fg.setIndex(idx);
+    const fm=new THREE.MeshLambertMaterial({vertexColors:true,transparent:true,side:THREE.DoubleSide,depthWrite:false});
+    field=new THREE.Mesh(fg,fm);field.userData={nx,ny};field.renderOrder=2;world.add(field);
+    // source marker
+    const s=S.src();let x1=1e9,x2=-1e9,y1=1e9,y2=-1e9;s.forEach(p=>{x1=Math.min(x1,p[0]);x2=Math.max(x2,p[0]);y1=Math.min(y1,p[1]);y2=Math.max(y2,p[1])});
+    const srcMat=new THREE.MeshStandardMaterial({color:'#ff5a1f',emissive:'#ff5a1f',emissiveIntensity:.8});
+    const sm=y2-y1>3?new THREE.Mesh(new THREE.BoxGeometry(0.18,0.5,(y2-y1)/A),srcMat):new THREE.Mesh(new THREE.SphereGeometry(0.28,24,16),srcMat);
+    sm.position.copy(W3((x1+x2)/2/A,(y1+y2)/2/A,0.3));world.add(sm);
+  }
+  // monitors and marks as standing translucent panels
+  const panel=(cx,cy,nx,ny,half,col)=>{const p=new THREE.Mesh(new THREE.PlaneGeometry(half*2,1.3),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.32,side:THREE.DoubleSide,depthWrite:false}));
+    p.position.copy(W3(cx,cy,0.65));p.rotation.y=Math.atan2(nx,ny);world.add(p);
+    const e=new THREE.LineSegments(new THREE.EdgesGeometry(p.geometry),new THREE.LineBasicMaterial({color:col}));e.position.copy(p.position);e.rotation.copy(p.rotation);world.add(e)};
+  mon.forEach(m=>panel(m.cx,m.cy,m.nx,m.ny,m.h/A,'#e0a800'));
+  (S.marks?S.marks():[]).forEach(mk=>panel(mk.x,6,1,0,mk.h,'#e0a800'));
+  // labels
+  labelDefs=[];
+  (S.labels?S.labels():[]).forEach(L=>labelDefs.push({a:W3(L.p[0],L.p[1],0.1),b:W3(L.p[0]+L.o[0]*0.45,L.p[1]+L.o[1]*0.45,2.8),t:L.t}));
+  if(!S.gap)mon.forEach((m,i)=>labelDefs.push({a:W3(m.cx,m.cy,1.3),b:W3(m.cx,m.cy,2.6),t:i?'Out (P out)':'In (P c)',k:'mon'}));
+  (S.marks?S.marks():[]).forEach((mk,i)=>labelDefs.push({a:W3(mk.x,6,1.3),b:W3(mk.x+(i%2?0.9:-0.9),6+(i%2?1.6:-1.6),i%2?2.2:3.8),t:mk.t,k:'mon'}));
+  (S.dims?S.dims():[]).forEach(dm=>labelDefs.push({a:W3((dm.a[0]+dm.b[0])/2,dm.a[1],0.05),b:W3((dm.a[0]+dm.b[0])/2-1.5,dm.a[1]-1.4,1.6),t:'a = 612 nm (hole spacing)'}));
+  (S.labels3?S.labels3(Wa,Ha):[]).forEach(L=>labelDefs.push({a:new THREE.Vector3(...L.a),b:new THREE.Vector3(...L.b),t:L.t,k:L.k}));
+  lbls.innerHTML=labelDefs.map(l=>`<span class="lb ${l.k||''}">${l.t}</span>`).join('');labelEls=[...lbls.children];
+  D=Math.max(Wa,Ha);setCam(st.cam||'3d');
 }
-const ro=new ResizeObserver(()=>{sizeCanvas();drawGap()});ro.observe($('stage'));
+function setCam(mode){
+  st.cam=mode;setSeg(['c3d','ctop'],mode==='3d'?'c3d':'ctop');
+  const D0=D;D=D0*Math.max(1,1.5/camera.aspect);
+  if(mode==='3d')camera.position.set(-0.3*D,0.98*D,1.14*D);else camera.position.set(0,1.75*D,0.02);
+  controls.target.set(0,-0.6,0);controls.update();
+  D=D0;
+}
+function sizeView(){
+  const w=$('stage').clientWidth,h=Math.max(320,Math.min(620,w*0.68));
+  renderer.setSize(w,h);host.style.height=h+'px';camera.aspect=w/h;camera.updateProjectionMatrix();ov.setAttribute('viewBox',`0 0 ${w} ${h}`);
+}
+const ro=new ResizeObserver(()=>{sizeView();drawGap()});ro.observe($('stage'));
+
+function updateField(){
+  if(!field)return;const{nx,ny}=field.userData,pos=field.geometry.attributes.position.array,col=field.geometry.attributes.color.array,Hz=sim.Hz,G=sim.glow,W=geom.W;
+  let M=1e-9;const wave=st.view==='wave',arr=wave?Hz:G;for(let i=0;i<arr.length;i+=5){const a=Math.abs(arr[i]);if(a>M)M=a}
+  const sc=wave?1/(0.5*M):1/(0.35*M),amp=wave?0.75:1.3,base=wave?0.85:0.06;
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+    const k=j*nx+i,c=(j*fieldStep)*W+i*fieldStep;let v,cr;
+    if(wave){v=Hz[c]*sc;v=Math.sign(v)*Math.min(1,Math.sqrt(Math.abs(v)));cr=v>0?C_CREST:C_TROUGH}
+    else{v=Math.min(1,Math.sqrt(G[c]*sc));cr=null}
+    pos[k*3+1]=base+v*amp;
+    const a=Math.min(1,Math.abs(v)*1.8);
+    if(cr){col[k*4]=cr.r;col[k*4+1]=cr.g;col[k*4+2]=cr.b}else{col[k*4]=C_GLOW.r+(C_HOT.r-C_GLOW.r)*v;col[k*4+1]=C_GLOW.g+(C_HOT.g-C_GLOW.g)*v;col[k*4+2]=C_GLOW.b+(C_HOT.b-C_GLOW.b)*v}
+    col[k*4+3]=a*0.92;
+  }
+  field.geometry.attributes.position.needsUpdate=true;field.geometry.attributes.color.needsUpdate=true;field.geometry.computeVertexNormals();
+}
+const vtmp=new THREE.Vector3();
+function placeLabels(){
+  const w=renderer.domElement.clientWidth,h=renderer.domElement.clientHeight;let svg='';
+  labelDefs.forEach((l,i)=>{const el=labelEls[i];if(!el)return;
+    vtmp.copy(l.a).project(camera);const ax=(vtmp.x+1)/2*w,ay=(1-vtmp.y)/2*h,behind=vtmp.z>1;
+    vtmp.copy(l.b).project(camera);let bx=(vtmp.x+1)/2*w,by=(1-vtmp.y)/2*h;
+    const ew=el.offsetWidth,eh=el.offsetHeight;bx=Math.max(ew/2+4,Math.min(w-ew/2-4,bx));by=Math.max(eh/2+4,Math.min(h-eh/2-4,by));
+    el.style.transform=`translate(${bx-ew/2}px,${by-eh/2}px)`;el.style.visibility=behind?'hidden':'visible';
+    if(!behind)svg+=`<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#16181d" stroke-width="1.3"/><circle cx="${ax}" cy="${ay}" r="3.5" fill="#16181d"/>`});
+  ov.innerHTML=svg;
+}
+function draw(){if(sim)updateField();controls.update();renderer.render(scene,camera);placeLabels()}
 
 function tick(){
   raf=requestAnimationFrame(tick);
-  if(!sim)return;
-  if(st.playing){
+  if(!geom)return;
+  if(sim&&st.playing){
     const warm=STEPS[st.step].warm??1e9;
     for(let k=0;k<st.speed;k++){
       sim.step();if(ref)ref.step();
@@ -430,46 +560,6 @@ function updateMeters(){
   $('vT').textContent=pct;
   if(ref){$('mT').style.width=pct;$('mS').textContent=T<0.05?'Blocked: this frequency is inside the bandgap.':T>0.5?'Passing: this frequency is outside the bandgap.':'Partly passing: near the edge of the gap.'}
   else{$('mOut').style.width=pct;$('vOut').textContent=pct;$('mS').textContent='Measured in this simplified 2D model. Compare it with the project\'s Lumerical value: the trend is what matters.'}
-}
-function draw(){
-  const{W,H,eps}=geom,Hz=sim.Hz,G=sim.glow,d=img.data;
-  let M=1e-9;
-  if(st.view==='wave'){for(let i=0;i<Hz.length;i+=3){const a=Math.abs(Hz[i]);if(a>M)M=a}}else{for(let i=0;i<G.length;i+=3)if(G[i]>M)M=G[i]}
-  const sc=st.view==='wave'?1/(0.5*M):1/(0.35*M);
-  for(let k=0;k<W*H;k++){
-    const si=eps[k]>6,f=(eps[k]-1)/(EPS-1);
-    let r=6+f*36,g=8+f*43,b=12+f*58;
-    if(st.view==='wave'){let v=Hz[k]*sc;v=Math.sign(v)*Math.min(1,Math.sqrt(Math.abs(v)));
-      if(v>0){r+=v*249;g+=v*120;b+=v*40}else{v=-v;r+=v*50;g+=v*150;b+=v*243}}
-    else{let v=Math.min(1,Math.sqrt(G[k]*sc));r+=v*255;g+=v*170*v+v*30;b+=v*v*90}
-    const o=k*4;d[o]=r>255?255:r;d[o+1]=g>255?255:g;d[o+2]=b>255?255:b;d[o+3]=255;
-  }
-  octx.putImageData(img,0,0);
-  const w=cv.clientWidth,h=cv.clientHeight,s=w/W;
-  ctx.imageSmoothingEnabled=true;ctx.drawImage(off,0,0,w,h);
-  const P=(x,y)=>[x*A*s,y*A*s];
-  const S=STEPS[st.step];
-  // monitors
-  mon.forEach((m,i)=>{const[cx,cy]=P(m.cx,m.cy),hl=m.h*s,tx=-m.ny,ty=m.nx;
-    ctx.setLineDash([5,4]);ctx.strokeStyle='#ffffff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx-tx*hl,cy-ty*hl);ctx.lineTo(cx+tx*hl,cy+ty*hl);ctx.stroke();ctx.setLineDash([]);
-    const name=S.gap?'':(i===0?'In (P c)':'Out (P out)');if(name)tag(cx+tx*hl,cy+ty*hl+4,name,'#ffffff','#0b0d12',true)});
-  // marks (monitor positions without live measurement)
-  (S.marks?S.marks():[]).forEach(mk=>{const[x,y1]=P(mk.x,6-mk.h),[,y2]=P(mk.x,6+mk.h);ctx.setLineDash([5,4]);ctx.strokeStyle='#ffe08a';ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(x,y1);ctx.lineTo(x,y2);ctx.stroke();ctx.setLineDash([]);
-    tag(x,mk.top?y1-16:y2+16,mk.t,'#0b0d12','#ffe08a',false,w<520?10:12)});
-  // dims
-  (S.dims?S.dims():[]).forEach(dm=>{const[ax,ay]=P(dm.a[0],dm.a[1]-0.62),[bx]=P(dm.b[0],0);ctx.strokeStyle='#ffd27a';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,ay);ctx.moveTo(ax,ay-5);ctx.lineTo(ax,ay+5);ctx.moveTo(bx,ay-5);ctx.lineTo(bx,ay+5);ctx.stroke();tag((ax+bx)/2,ay-22,'a = 612 nm','#ffd27a','#0b0d12',true)});
-  // labels
-  const fs=w<520?11:13;
-  (S.labels?S.labels():[]).forEach(L=>{const[px,py]=P(L.p[0],L.p[1]),[qx,qy]=P(L.p[0]+L.o[0],L.p[1]+L.o[1]);
-    ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(qx,qy);ctx.stroke();
-    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px,py,3.5,0,7);ctx.fill();
-    tag(qx,qy,L.t,'#0b0d12','#ffffff',false,fs)});
-}
-function tag(x,y,t,fg,bg,small,fs){
-  fs=fs||12;ctx.font=`600 ${fs}px "IBM Plex Sans",system-ui,sans-serif`;const w=ctx.measureText(t).width+14,h=fs+10;
-  const cw=cv.clientWidth,ch=cv.clientHeight;let bx=Math.max(3,Math.min(cw-w-3,x-w/2)),by=Math.max(3,Math.min(ch-h-3,y-h/2));
-  ctx.fillStyle=bg;ctx.globalAlpha=small?.85:.94;ctx.beginPath();ctx.roundRect(bx,by,w,h,6);ctx.fill();ctx.globalAlpha=1;
-  ctx.fillStyle=fg;ctx.textBaseline='middle';ctx.fillText(t,bx+7,by+h/2+.5);
 }
 
 /* ---------- static figures ---------- */

@@ -4,11 +4,11 @@
 
 An interactive explainer for the EEE-4200 project *"A Study on Efficient Light Transportation Using 2D Photonic Crystal Waveguides for Photonic Integrated Circuit Applications."*
 
-Every picture is a live 2D FDTD (finite-difference time-domain) wave simulation running in your browser.
+Every picture is a **3D model of the chip** (polysilicon, oxide and silicon layers in true proportion) that you can rotate and zoom. Light waves are solved live in your browser with a 2D FDTD (finite-difference time-domain) solver and drawn as moving ripples on the chip's surface. 3D rendering uses [three.js](https://threejs.org).
 
 ## The 12 steps
 1. **Big picture:** why optical chips need light paths that can turn corners (PICs, optical comms, sensors, HAMR).
-2. **The chip:** polysilicon (245 nm) on oxide (1224 nm) on silicon; a = 612 nm, r = 263 nm; taper 10 µm → 0.848 µm.
+2. **The chip (3D model):** polysilicon (245 nm) on oxide (1224 nm) on silicon; a = 612 nm, r = 263 nm; taper 10 µm → 0.848 µm.
 3. **Plain silicon:** light spreads in every direction.
 4. **Add air holes:** a photonic crystal traps the light.
 5. **Bandgap:** a frequency slider plus a design calculator (a = 0.395 λ, r = 0.43 a).
